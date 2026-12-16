@@ -26,15 +26,17 @@
     * { box-sizing: border-box; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
     body { margin: 0; background: var(--bg-oatmeal); color: var(--text-main); line-height: 1.6; }
 
-    /* ================= 2. 邀請制認證 + PIN 碼門禁遮罩（對齊 ot-portal 規格） ================= */
+    /* ================= 2. 純信箱註冊 + SHA-256 PIN 碼門禁遮罩 ================= */
     #login-overlay {
       position: fixed; inset: 0;
       background: linear-gradient(135deg, #1E352F 0%, var(--forest-dark) 50%, var(--sage-main) 100%);
-      display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px;
+      display: flex; align-items: flex-start; justify-content: center; z-index: 9999;
+      overflow-y: auto; padding: 30px 16px;
     }
     .login-card {
       background: var(--bg-oatmeal); border-radius: 18px; padding: 34px; width: 100%; max-width: 450px;
       box-shadow: 0 24px 48px rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.25);
+      margin: auto;
     }
     .login-badge {
       display: inline-block; background: var(--sage-soft); color: var(--forest-dark);
@@ -235,44 +237,56 @@
 
     <div id="login-pending-msg" style="display:none; background:#E8F0EA; color:var(--forest-dark); padding:12px 14px; border-radius:8px; margin-bottom:14px; font-weight:700; font-size:0.88rem; border-left:4px solid var(--sage-main);"></div>
 
-    <!-- 雙模式切換：日常 PIN 碼登入 vs 初次邀請碼啟用 -->
+    <!-- 雙模式切換：成員登入 vs 首次開通 / 註冊 -->
     <div class="auth-tabs">
-      <button type="button" class="auth-tab active" id="tab-btn-login" onclick="switchAuthMode('login')">成員登入（帳號 + PIN碼）</button>
-      <button type="button" class="auth-tab" id="tab-btn-activate" onclick="switchAuthMode('activate')">首次邀請碼啟用</button>
+      <button type="button" class="auth-tab active" id="tab-btn-login" onclick="switchAuthMode('login')">成員登入</button>
+      <button type="button" class="auth-tab" id="tab-btn-activate" onclick="switchAuthMode('activate')">首次開通 / 註冊</button>
     </div>
 
-    <!-- 模式 A：日常登入（帳號 + 個人 PIN 碼） -->
+    <!-- 模式 A：成員登入（人事號 / 註冊信箱 + 個人 PIN 碼） -->
     <div id="auth-panel-login">
       <div class="form-group">
-        <label>登入帳號 / 院內信箱</label>
-        <input type="text" id="login-account" class="form-control" placeholder="請輸入已啟用之帳號或 Email" autocomplete="username" />
+        <label>人事號 / 註冊信箱</label>
+        <input type="text" id="login-identifier" class="form-control" placeholder="請輸入人事號或註冊 Email" autocomplete="username" />
       </div>
       <div class="form-group">
-        <label>個人安全 PIN 碼</label>
-        <input type="password" id="login-pin" class="form-control" placeholder="請輸入自設之 4~6 位數字 PIN 碼" maxlength="6" inputmode="numeric" autocomplete="current-password" />
+        <label>個人 PIN 碼</label>
+        <input type="password" id="login-pin" class="form-control" placeholder="請輸入自設之 4~6 碼 PIN 碼" maxlength="6" inputmode="numeric" autocomplete="current-password" />
       </div>
       <button type="button" class="btn btn-sage btn-block" id="btn-do-login" onclick="submitPinLogin()">驗證 PIN 碼並進入系統</button>
     </div>
 
-    <!-- 模式 B：首次邀請碼註冊啟用（核對白名單並設定個人 PIN 碼） -->
+    <!-- 模式 B：首次開通 / 註冊（純信箱註冊/認領 + SHA-256 PIN 碼） -->
     <div id="auth-panel-activate" style="display: none;">
       <div class="form-group">
-        <label>單位核發之專屬邀請碼（選填）</label>
-        <input type="text" id="act-invite-code" class="form-control" placeholder="實習生/PGY 請輸入梯次配對邀請碼（如 OT116-1-A）；奇美同仁使用 @chimei.org.tw 信箱申請可留空" />
+        <label>註冊信箱（科內同仁請填 @chimei.org.tw）</label>
+        <input type="email" id="reg-email" class="form-control" placeholder="例如：name@chimei.org.tw 或個人常用信箱" autocomplete="email" />
       </div>
       <div class="form-group">
-        <label>真實姓名</label>
-        <input type="text" id="act-user-name" class="form-control" placeholder="請輸入您的真實姓名" />
+        <label>人事號 / 學號（選填）</label>
+        <input type="text" id="reg-login-id" class="form-control" placeholder="科內同仁可填人事號；實習生可留空或填學號" />
       </div>
       <div class="form-group">
-        <label>綁定登入帳號 / Email（日後登入使用）</label>
-        <input type="text" id="act-account" class="form-control" placeholder="請輸入常用信箱或員工/學員代號" />
+        <label>真實姓名（實習生請註明學校與梯次）</label>
+        <input type="text" id="reg-name" class="form-control" placeholder="例如：王小明（高醫大 116-1 梯）" />
       </div>
       <div class="form-group">
-        <label>設定個人 PIN 碼（4~6 位數字）</label>
-        <input type="password" id="act-pin" class="form-control" placeholder="請設定 4~6 位數字安全 PIN 碼" maxlength="6" inputmode="numeric" />
+        <label>申請身分</label>
+        <select id="reg-role" class="form-control">
+          <option value="Intern">Intern 實習生</option>
+          <option value="PGY">PGY 學員</option>
+          <option value="Therapist">Therapist 臨床教師</option>
+        </select>
       </div>
-      <button type="button" class="btn btn-amber btn-block" id="btn-do-activate" onclick="submitInviteActivation()">核對邀請碼並完成啟用</button>
+      <div class="form-group">
+        <label>單位 / 梯次備註</label>
+        <input type="text" id="reg-unit-note" class="form-control" placeholder="例如：精神科職能治療 / 116-1 梯次" />
+      </div>
+      <div class="form-group">
+        <label>設定 4~6 碼 PIN 碼</label>
+        <input type="password" id="reg-pin" class="form-control" placeholder="請設定 4~6 位數字安全 PIN 碼" maxlength="6" inputmode="numeric" autocomplete="new-password" />
+      </div>
+      <button type="button" class="btn btn-amber btn-block" id="btn-do-activate" onclick="submitRegisterOrClaim()">送出開通 / 註冊申請</button>
     </div>
 
     <p id="login-error-msg" style="color: var(--terracotta); font-size: 0.85rem; font-weight: 700; margin-top: 12px; display: none;"></p>
@@ -458,10 +472,10 @@
   // =========================================================================
   const GAS_API_URL = "https://script.google.com/macros/s/AKfycbws64e8NyHdITkGWnygleZCy5z-7yCzRyTZwoF24gxO40MEfk4GEoBK_Zj9WRTVPNkBWw/exec";
 
-  const STORAGE_KEY_TOKEN = "chimei_psych_ot_token_v2_2";
-  const STORAGE_KEY_USER  = "chimei_psych_ot_user_v2_2";
+  const STORAGE_KEY_SESSION = "psych_ot_mentor_session_v3";
 
   let currentUser = null;
+  let currentSession = null;
   let userXP = 350;
   let currentFilter = 'ALL';
   let currentActType = 'group';
@@ -543,7 +557,16 @@
     }
   ];
 
-  // 切換「日常 PIN 碼登入」與「首次邀請碼啟用」
+  // 瀏覽器原生 SHA-256 雜湊（回傳 64 碼小寫十六進位字串）
+  async function sha256(text) {
+    const data = new TextEncoder().encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  // 切換「成員登入」與「首次開通 / 註冊」
   function switchAuthMode(mode) {
     document.getElementById('login-error-msg').style.display = 'none';
     if (mode === 'login') {
@@ -560,63 +583,74 @@
     }
   }
 
-  // 頁面載入時：檢查本機 Token 自動登入
+  // 頁面載入時：檢查本機 Session 自動背景登入
   window.addEventListener('DOMContentLoaded', async () => {
-    const savedToken = localStorage.getItem(STORAGE_KEY_TOKEN);
-    const savedUserStr = localStorage.getItem(STORAGE_KEY_USER);
+    const savedSessionStr = localStorage.getItem(STORAGE_KEY_SESSION);
+    if (!savedSessionStr) return;
 
-    if (savedToken && savedUserStr) {
-      document.getElementById('auto-login-status').style.display = 'block';
-      try {
-        const cachedUser = JSON.parse(savedUserStr);
+    document.getElementById('auto-login-status').style.display = 'block';
+    try {
+      const savedSession = JSON.parse(savedSessionStr);
+      if (savedSession?.identifier && savedSession?.pinHash) {
         if (GAS_API_URL) {
-          const res = await fetch(`${GAS_API_URL}?action=autoLogin&token=${encodeURIComponent(savedToken)}`);
+          const url = `${GAS_API_URL}?identifier=${encodeURIComponent(savedSession.identifier)}&pinHash=${encodeURIComponent(savedSession.pinHash)}`;
+          const res = await fetch(url);
           const data = await res.json();
           if (data.status === 'success') {
+            currentSession = {
+              identifier: savedSession.identifier,
+              pinHash: savedSession.pinHash,
+              user: data.user
+            };
+            localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentSession));
             applyCloudPayloadAndEnter(data);
             return;
           } else {
-            localStorage.removeItem(STORAGE_KEY_TOKEN);
-            localStorage.removeItem(STORAGE_KEY_USER);
+            localStorage.removeItem(STORAGE_KEY_SESSION);
             document.getElementById('auto-login-status').style.display = 'none';
-            showLoginError(data.message || '安全憑證已失效，請重新輸入帳號與 PIN 碼。');
+            showLoginError(data.message || '安全憑證已失效，請重新輸入人事號/信箱與 PIN 碼。');
           }
-        } else {
-          enterSystemWithUser(cachedUser, null);
+        } else if (savedSession.user) {
+          currentSession = savedSession;
+          enterSystemWithUser(savedSession.user, null);
         }
-      } catch (err) {
+      } else {
+        localStorage.removeItem(STORAGE_KEY_SESSION);
         document.getElementById('auto-login-status').style.display = 'none';
       }
+    } catch (err) {
+      document.getElementById('auto-login-status').style.display = 'none';
     }
   });
 
-  // 模式 A：日常帳號 + PIN 碼登入
+  // 模式 A：成員登入（人事號 / 註冊信箱 + SHA-256 PIN 碼）
   async function submitPinLogin() {
-    const account = document.getElementById('login-account').value.trim();
+    const identifier = document.getElementById('login-identifier').value.trim();
     const pin = document.getElementById('login-pin').value.trim();
-    if (!account || !pin) {
-      showLoginError('請輸入登入帳號與 4~6 位數個人 PIN 碼！');
+    if (!identifier || !pin) {
+      showLoginError('請輸入人事號 / 註冊信箱與 4~6 碼個人 PIN 碼！');
       return;
     }
 
     const btn = document.getElementById('btn-do-login');
     btn.disabled = true;
-    btn.textContent = '⏳ 正在核對帳號與 PIN 碼...';
+    btn.textContent = '⏳ 正在核對身分與 PIN 碼...';
 
     try {
       if (!GAS_API_URL) {
         showLoginError('⚠️ 尚未設定 GAS_API_URL 後端連線網址，請先於程式碼中填入部署網址。');
         return;
       }
-      const url = `${GAS_API_URL}?action=pinLogin&account=${encodeURIComponent(account)}&pin=${encodeURIComponent(pin)}`;
+      const pinHash = await sha256(pin);
+      const url = `${GAS_API_URL}?identifier=${encodeURIComponent(identifier)}&pinHash=${encodeURIComponent(pinHash)}`;
       const res = await fetch(url);
       const data = await res.json();
       if (data.status === 'success') {
-        localStorage.setItem(STORAGE_KEY_TOKEN, data.user.token);
-        localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(data.user));
+        currentSession = { identifier, pinHash, user: data.user };
+        localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentSession));
         applyCloudPayloadAndEnter(data);
       } else {
-        showLoginError(data.message);
+        showLoginError(data.message || '登入失敗，請確認帳號與 PIN 碼。');
       }
     } catch (e) {
       showLoginError('連線異常，請確認網路狀態或後端網址。');
@@ -626,53 +660,62 @@
     }
   }
 
-  // 模式 B：首次邀請碼註冊啟用（綁定姓名、帳號與 PIN 碼）
-  async function submitInviteActivation() {
-    const inviteCode = document.getElementById('act-invite-code').value.trim();
-    const userName = document.getElementById('act-user-name').value.trim();
-    const account = document.getElementById('act-account').value.trim();
-    const pin = document.getElementById('act-pin').value.trim();
+  // 模式 B：首次開通 / 註冊（純信箱註冊/認領 + SHA-256 PIN 碼）
+  async function submitRegisterOrClaim() {
+    const email = document.getElementById('reg-email').value.trim();
+    const loginId = document.getElementById('reg-login-id').value.trim();
+    const name = document.getElementById('reg-name').value.trim();
+    const role = document.getElementById('reg-role').value;
+    const unitNote = document.getElementById('reg-unit-note').value.trim();
+    const pin = document.getElementById('reg-pin').value.trim();
 
-    if (!userName || !account || !/^\d{4,6}$/.test(pin)) {
-      showLoginError('請完整填寫真實姓名、登入帳號，並設定 4~6 位數字 PIN 碼！');
+    if (!email || !name || !/^\d{4,6}$/.test(pin)) {
+      showLoginError('請完整填寫註冊信箱、真實姓名，並設定 4~6 碼數字 PIN 碼！');
       return;
     }
 
     const btn = document.getElementById('btn-do-activate');
     btn.disabled = true;
-    btn.textContent = '⏳ 正在驗證白名單並綁定 PIN 碼...';
+    btn.textContent = '⏳ 正在加密憑證並送出申請...';
 
     try {
       if (!GAS_API_URL) {
         showLoginError('⚠️ 尚未設定 GAS_API_URL 後端連線網址，請先於程式碼中填入部署網址。');
         return;
       }
+      const pinHash = await sha256(pin);
       const res = await fetch(GAS_API_URL, {
         method: 'POST',
         body: JSON.stringify({
-          action: 'registerOrActivate',
-          data: { inviteCode, userName, account, pin }
+          action: 'registerOrClaim',
+          email,
+          loginId,
+          name,
+          role,
+          unitNote,
+          pinHash
         })
       });
       const data = await res.json();
       if (data.status === 'success') {
-        localStorage.setItem(STORAGE_KEY_TOKEN, data.user.token);
-        localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(data.user));
-        alert('✅ 帳號啟用成功！已綁定您的個人 PIN 碼與本機自動登入。');
+        const identifier = email || loginId;
+        currentSession = { identifier, pinHash, user: data.user };
+        localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(currentSession));
+        alert('✅ 帳號開通成功！已綁定您的安全 PIN 碼與本機自動登入。');
         applyCloudPayloadAndEnter(data);
       } else if (data.status === 'pending') {
         switchAuthMode('login');
         const pendingEl = document.getElementById('login-pending-msg');
-        pendingEl.textContent = data.message || '申請已送出，請等待管理員審核開通。';
+        pendingEl.textContent = data.message || '申請已送出，請等待管理員審核開通後再行登入。';
         pendingEl.style.display = 'block';
       } else {
-        showLoginError(data.message);
+        showLoginError(data.message || '開通失敗，請確認填寫資料。');
       }
     } catch (e) {
-      showLoginError('啟用連線失敗，請稍後再試。');
+      showLoginError('連線失敗，請稍後再試。');
     } finally {
       btn.disabled = false;
-      btn.textContent = '核對邀請碼並完成啟用';
+      btn.textContent = '送出開通 / 註冊申請';
     }
   }
 
@@ -781,8 +824,7 @@
   }
 
   function logoutAndClearToken() {
-    localStorage.removeItem(STORAGE_KEY_TOKEN);
-    localStorage.removeItem(STORAGE_KEY_USER);
+    localStorage.removeItem(STORAGE_KEY_SESSION);
     location.reload();
   }
 
@@ -910,7 +952,8 @@
     await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
-        token: currentUser.token,
+        identifier: currentSession?.identifier,
+        pinHash: currentSession?.pinHash,
         action: 'syncQuests',
         data: { quests: questDatabase }
       })
@@ -1013,7 +1056,8 @@ ${contentSummary}`;
     const res = await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
-        token: currentUser.token,
+        identifier: currentSession?.identifier,
+        pinHash: currentSession?.pinHash,
         action: 'saveSubmission',
         data: {
           formType: currentActType,
@@ -1033,7 +1077,8 @@ ${contentSummary}`;
     const res = await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
-        token: currentUser.token,
+        identifier: currentSession?.identifier,
+        pinHash: currentSession?.pinHash,
         action: 'saveLogOrEval',
         data: {
           date: document.getElementById('log-date').value,
@@ -1052,7 +1097,8 @@ ${contentSummary}`;
     const res = await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
-        token: currentUser.token,
+        identifier: currentSession?.identifier,
+        pinHash: currentSession?.pinHash,
         action: 'saveMetaNote',
         data: { note }
       })
