@@ -471,6 +471,7 @@
   // 【設定區】請填入你的 Google Apps Script 部署網址（/exec）
   // =========================================================================
   const GAS_API_URL = "https://script.google.com/macros/s/AKfycbws64e8NyHdITkGWnygleZCy5z-7yCzRyTZwoF24gxO40MEfk4GEoBK_Zj9WRTVPNkBWw/exec";
+  const APP_SECRET = "CHIMEI_OT_TEACH_2027_X9Z";
 
   const STORAGE_KEY_SESSION = "psych_ot_mentor_session_v3";
 
@@ -687,6 +688,7 @@
       const res = await fetch(GAS_API_URL, {
         method: 'POST',
         body: JSON.stringify({
+          appSecret: APP_SECRET,
           action: 'registerOrClaim',
           email,
           loginId,
@@ -952,6 +954,7 @@
     await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
+        appSecret: APP_SECRET,
         identifier: currentSession?.identifier,
         pinHash: currentSession?.pinHash,
         action: 'syncQuests',
@@ -1056,6 +1059,7 @@ ${contentSummary}`;
     const res = await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
+        appSecret: APP_SECRET,
         identifier: currentSession?.identifier,
         pinHash: currentSession?.pinHash,
         action: 'saveSubmission',
@@ -1077,6 +1081,7 @@ ${contentSummary}`;
     const res = await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
+        appSecret: APP_SECRET,
         identifier: currentSession?.identifier,
         pinHash: currentSession?.pinHash,
         action: 'saveLogOrEval',
@@ -1097,6 +1102,7 @@ ${contentSummary}`;
     const res = await fetch(GAS_API_URL, {
       method: 'POST',
       body: JSON.stringify({
+        appSecret: APP_SECRET,
         identifier: currentSession?.identifier,
         pinHash: currentSession?.pinHash,
         action: 'saveMetaNote',
